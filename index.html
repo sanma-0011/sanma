@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>三人麻雀 収支帳</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="三麻収支帳">
+<meta name="theme-color" content="#17614a">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{color-scheme:light dark;--felt:#17614a;--deep:#0f4a38;--on:#f6fbf4;--tile:#fffef8;--ink:#17211d;--sub:#56635d;--line:#d9ddd2;--red:#bf2318;--field:#f0f2e8;--r1:#17614a;--r2:#b9bfae;--r3:#bf2318}
+@media(prefers-color-scheme:dark){:root{--felt:#0c2b22;--deep:#071c16;--tile:#18231f;--ink:#eef4ee;--sub:#a5b5ad;--line:#35463f;--red:#ff8a7c;--field:#24332d;--r1:#4fb58e;--r2:#66776f;--r3:#d9594b}}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--felt);color:var(--ink);font:16px/1.5 "Meiryo UI",Meiryo,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans CJK JP",sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%}
+main,header{max-width:680px;margin:auto;padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px))}
+main{padding-bottom:calc(100px + env(safe-area-inset-bottom,0px))}
+header{padding-top:calc(18px + env(safe-area-inset-top,0px));padding-bottom:12px;color:var(--on)}
+h1{font-size:27px;line-height:1.15;margin:0}header p{margin:4px 0 0;font-size:13px}
+h2{font-size:18px;margin:0 0 10px}
+button,input,select{font:inherit;color:inherit;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--field);padding:6px 12px}
+input,select{width:100%}button{cursor:pointer}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid #f2c94c;outline-offset:2px}
+.card{background:var(--tile);border-radius:12px;padding:16px;margin-bottom:12px;box-shadow:0 4px 0 var(--deep)}
+.go{width:100%;background:var(--r3);color:#fff;border:0;font-weight:700;font-size:18px;min-height:52px}
+.minus{color:var(--red)}.sub{color:var(--sub);font-size:14px}.row{display:flex;gap:8px;align-items:center}.row>.grow{flex:1}
+label{font-size:14px;color:var(--sub);display:block}
+#note{margin:0 0 12px;padding:10px 14px;border-radius:8px;background:#f2c94c;color:#17211d;font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<header><h1>三人麻雀 収支帳</h1><p>35,000点持ち・35,000点返し、1,000点 = 100円<br>順位点：1位 +15,000点、3位 -15,000点</p></header>
+<main>
+<p id="note" role="status">記録を読み込んでいます…</p>
+
+<style>
+.seat{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px 10px;padding:12px 0;border-top:1px solid var(--line)}
+.seat:first-child{border:0;padding-top:0}
+.rk{grid-row:span 2;align-self:center;height:60px;border-radius:7px;background:var(--field);border:1px solid var(--line);border-bottom:5px solid var(--r1);display:grid;place-items:center;font-weight:700;font-size:22px}
+.pt{display:grid;grid-template-columns:44px minmax(0,1fr) 82px;gap:8px;align-items:center}
+.pt button{padding:0;font-weight:700}.pt button[aria-pressed=true]{background:var(--r3);color:#fff}
+.num{position:relative}.num input{text-align:right;padding-left:4px;padding-right:48px;font-size:20px;font-weight:700}.num span{position:absolute;right:8px;top:9px;font-size:16px;color:var(--sub);pointer-events:none}
+.num input.auto{border-style:dashed}
+.yen{text-align:right;font-weight:700}
+#msg{min-height:1.5em;margin:8px 0;font-size:14px}#tie button{margin:6px 6px 0 0}
+#extra{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}#extra input{font-size:16px;-webkit-appearance:none;appearance:none}
+</style>
+<section id="v-in">
+ <div class="card" id="need" hidden><h2>最初に名前を登録してください</h2><p class="sub">対局を記録するには、3人以上の名前が必要です。</p><button class="go" id="toNames">名前を登録する</button></div>
+ <form class="card" id="form" autocomplete="off">
+  <h2 id="ftitle">対局を記録</h2>
+  <div id="seats"></div>
+  <div id="tie" hidden></div>
+  <p id="msg" aria-live="polite"></p>
+  <div id="extra"><div><label for="date">日付</label><input type="date" id="date" required></div><div><label for="memo">メモ（任意）</label><input id="memo" maxlength="60"></div></div>
+  <button class="go" id="save">記録する</button>
+  <button type="button" id="cancel" style="width:100%;margin-top:10px" hidden>編集をやめる</button>
+ </form>
+</section>
+
+<style>
+#period{padding:12px 16px}#chips{display:flex;flex-wrap:wrap;gap:6px}#chips button{padding:6px 11px;font-size:14px}
+#chips button[aria-pressed=true]{background:var(--r1);color:var(--tile);font-weight:700}
+#range{margin-top:10px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#range input{-webkit-appearance:none;appearance:none}
+</style>
+<div class="card" id="period" hidden><div id="chips" role="group" aria-label="期間"></div>
+ <div id="range" hidden><div><label for="from">開始日</label><input type="date" id="from"></div><div><label for="to">終了日</label><input type="date" id="to"></div></div>
+ <p class="sub" id="psum" style="margin:8px 0 0"></p></div>
+
+<style>
+.who{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.who h2{margin:0;overflow-wrap:anywhere}.who b{font-size:27px;line-height:1.1;white-space:nowrap}
+.kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}.kpi div{font-size:13px;color:var(--sub)}.kpi b{display:block;font-size:19px;color:var(--ink)}
+.bar{display:flex;height:16px;border-radius:4px;overflow:hidden;gap:2px}.bar i:nth-child(1){background:var(--r1)}.bar i:nth-child(2){background:var(--r2)}.bar i:nth-child(3){background:var(--r3)}
+.rate{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px;font-size:13px}.rate b{font-size:16px;display:block}
+.rate span{border-top:0}.rate span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;background:var(--r1)}.rate span:nth-child(2)::before{background:var(--r2)}.rate span:nth-child(3)::before{background:var(--r3)}
+</style>
+<section id="v-st" hidden><div class="row" style="margin-bottom:12px;color:var(--on)"><label for="sort" style="color:var(--on);flex:none">並び順</label><select id="sort" class="grow" style="color:var(--ink);background:var(--tile)"><option value="yen">収支が高い順</option><option value="rank">平均順位が良い順</option><option value="avg">平均持ち点が高い順</option><option value="top">1位率が高い順</option></select></div><div id="stats"></div></section>
+
+<style>
+.day{margin:0 0 8px}.tot{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:14px;margin-bottom:6px}
+.game{border-top:1px solid var(--line);padding:10px 0}.game:last-child{padding-bottom:0}
+.game .l{display:grid;grid-template-columns:34px minmax(0,1fr) 88px 88px;gap:6px}.game .l>*{overflow-wrap:anywhere}.game .l :nth-child(n+3){text-align:right}
+.game .row{justify-content:flex-end;margin-top:6px}.game .row .sub{overflow-wrap:anywhere}.game .row button{font-size:14px;padding:4px 14px;flex:none}
+</style>
+<section id="v-hi" hidden><div id="hist"></div><button id="more" style="width:100%;margin-bottom:12px;background:var(--tile)" hidden>さらに表示</button><button id="csv" style="width:100%;background:var(--tile)" hidden>この期間の記録をCSVで保存</button></section>
+
+<style>.nm{border-top:1px solid var(--line);padding:12px 0}.nm button{font-size:14px;padding:4px 11px;flex:none}.nm .sub{margin-top:4px}</style>
+<section id="v-na" hidden><form class="card" id="add"><h2>名前を追加</h2><div class="row"><input id="newname" class="grow" maxlength="20" aria-label="追加する名前" placeholder="名前・ニックネーム" autocomplete="off"><button id="addbtn" style="background:var(--r3);color:#fff;border:0;font-weight:700;flex:none">追加</button></div><p id="nmsg" class="minus" style="margin:6px 0 0;font-size:14px" aria-live="polite"></p></form>
+<div class="card"><h2>登録済みの名前</h2><div id="names"></div><p class="sub" style="margin:12px 0 0">名前を変えると、過去の記録にも反映されます。「非表示」にすると入力の候補から外れ、過去の成績は残ります。記録が1件もない名前だけ削除できます。</p></div>
+<div class="card"><h2>バックアップ</h2><p class="sub" style="margin:0 0 10px">記録はこの端末のブラウザの中だけに保存されます。機種変更やデータの消去に備えて、ときどき書き出してください。</p><p class="sub" id="last" style="margin:0 0 10px"></p>
+<button type="button" id="bk" class="go">バックアップを書き出す</button><button type="button" id="rs" style="width:100%;margin-top:10px">バックアップを読み込む</button><input type="file" id="bf" accept=".json,application/json" hidden>
+<div id="rc" hidden style="margin-top:12px"><p id="rt" style="margin:0 0 8px"></p><div class="row"><button type="button" id="ry" class="grow" style="background:var(--r3);color:#fff;border:0;font-weight:700">置き換える</button><button type="button" id="rn0" class="grow">やめる</button></div></div></div></section>
+</main>
+
+<style>
+nav{position:fixed;inset:auto 0 0;background:var(--deep);padding-bottom:env(safe-area-inset-bottom,0px);z-index:3}nav div{max-width:680px;margin:auto;display:grid;grid-template-columns:repeat(4,1fr)}
+nav button{border:0;border-radius:0;background:none;color:var(--on);min-height:56px;border-top:4px solid transparent;padding:4px}nav button[aria-current=page]{border-color:#f2c94c;font-weight:700}
+#toast{position:fixed;z-index:4;left:50%;transform:translateX(-50%);width:min(92vw,460px);top:calc(12px + env(safe-area-inset-top,0px));background:#111a16;color:#fff;border:1px solid #55645d;border-radius:10px;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px}#toast button{background:none;color:#f2c94c;border:0;font-weight:700;flex:none}
+</style>
+<nav><div id="tabs"></div></nav>
+<div id="toast" role="status" hidden><span></span><button hidden>元に戻す</button></div>
+
+<script>
+{
+const START=35000,RETURN=35000,UMA=[15000,0,-15000],TOTAL=START*3,YEN=100/1000;
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const yenOf=(s,r)=>Math.round((s-RETURN+UMA[r])*YEN);
+const n=v=>v.toLocaleString('ja-JP'),yen=v=>(v>0?'+':'')+n(v)+'円',cls=v=>v<0?'minus':'';
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),today=()=>ymd(new Date());
+const jday=s=>{const[y,m,d]=s.split('-').map(Number);return `${y}/${m}/${d}（${'日月火水木金土'[new Date(y,m-1,d).getDay()]}）`};
+const ls={get(k,f){try{return JSON.parse(localStorage.getItem('sanma-'+k))??f}catch{return f}},set(k,v){try{localStorage.setItem('sanma-'+k,JSON.stringify(v))}catch{}}};
+let db=null,dl=null,players=[],games=[],live={p:false,g:false},shown=30,busy=false,tab='in';
+let filt=ls.get('filter',{k:'all',a:'',b:''});
+const blank=p=>({p:p||['','',''],s:['','',''],neg:[false,false,false],auto:-1,order:[],key:'',date:'',edit:null,at:0,id:null,memo:''});
+let D=blank(ls.get('members',null));
+
+const TABS={in:'入力',st:'成績',hi:'履歴',na:'設定'};
+$('tabs').innerHTML=Object.entries(TABS).map(([k,v])=>`<button type="button" id="t-${k}" data-t="${k}">${v}</button>`).join('');
+$('tabs').onclick=e=>{const t=e.target.dataset.t;if(t)go(t)};
+function go(t,keep){tab=t;for(const k in TABS){$('v-'+k).hidden=k!==t;$('t-'+k).toggleAttribute('aria-current',false);if(k===t)$('t-'+k).setAttribute('aria-current','page')}
+ $('period').hidden=t!=='st'&&t!=='hi';render();if(!keep)scrollTo(0,0)}
+
+let tt;function toast(m,undo){const T=$('toast'),b=T.lastElementChild;T.firstElementChild.textContent=m;b.hidden=!undo;b.onclick=()=>{T.hidden=true;undo&&undo()};T.hidden=false;clearTimeout(tt);tt=setTimeout(()=>T.hidden=true,undo?9000:3500)}
+const why=e=>e?.name==='QuotaExceededError'?'ブラウザの保存容量の上限に達しています':'保存できませんでした。ブラウザの空き容量や、プライベートブラウズになっていないかを確認してください';
+const pname=id=>players.find(p=>p.id===id)?.name??'（不明）';
+
+/* 入力 */
+$('seats').innerHTML=[0,1,2].map(i=>`<div class="seat"><div class="rk" id="rk${i}">-</div><select id="p${i}" aria-label="${i+1}人目の名前"></select><div class="pt"><button type="button" id="g${i}" aria-pressed="false" aria-label="マイナスの点数にする">＋</button><div class="num"><input id="s${i}" inputmode="numeric" maxlength="5" placeholder="350" aria-label="${i+1}人目の終局持ち点（100点単位）"><span>00点</span></div><div class="yen" id="y${i}"></div></div></div>`).join('');
+const val=i=>D.s[i]===''?null:(D.neg[i]?-1:1)*Number(D.s[i])*100;
+function calc(){
+ const e=[0,1,2].filter(i=>D.s[i]===''||i===D.auto);
+ if(e.length===1){const i=e[0],r=(TOTAL-[0,1,2].filter(j=>j!==i).reduce((a,j)=>a+val(j),0))/100;D.auto=i;D.neg[i]=r<0;D.s[i]=String(Math.abs(r))}
+ else if(D.auto>=0){D.s[D.auto]='';D.neg[D.auto]=false;D.auto=-1}
+ const v=[0,1,2].map(val),full=v.every(x=>x!==null);
+ const tied=full?[0,1,2].filter(i=>v.some((x,j)=>j!==i&&x===v[i])):[];
+ const key=tied.map(i=>i+':'+v[i]).join();if(key!==D.key){D.key=key;D.order=[]}
+ if(tied.length&&D.order.length===tied.length-1)D.order.push(tied.find(i=>!D.order.includes(i)));
+ const ok=full&&D.order.length===tied.length;
+ const sorted=full?[0,1,2].sort((a,b)=>v[b]-v[a]||D.order.indexOf(a)-D.order.indexOf(b)):[];
+ return{v,full,tied,ok,sorted,sum:v.reduce((a,x)=>a+(x||0),0)}}
+function check(c){
+ if(D.p.some(x=>!x))return'3人の名前を選んでください。';
+ if(new Set(D.p).size<3)return'同じ名前が選ばれています。';
+ if(!c.full)return'2人分の点数を入れると、残り1人は自動で計算します。';
+ if(c.v.some(x=>Math.abs(x)>200000))return'点数が大きすぎます。52,300点なら「523」と入力してください。';
+ if(c.sum!==TOTAL)return`合計が${n(c.sum)}点です。105,000点より${n(Math.abs(c.sum-TOTAL))}点${c.sum>TOTAL?'多い':'少ない'}ため、記録できません。`;
+ if(!c.ok)return'同点の順位を選んでください。';return''}
+function drawIn(){
+ const act=players.filter(p=>!p.off||D.edit&&D.p.includes(p.id));
+ $('need').hidden=!(live.p&&act.length<3);$('form').hidden=!$('need').hidden;
+ const c=calc(),sumok=c.full&&c.sum===TOTAL;
+ for(const i of[0,1,2]){const s=$('p'+i),h='<option value="">名前を選択</option>'+act.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+  if(s._h!==h){s.innerHTML=h;s._h=h}s.value=act.some(p=>p.id===D.p[i])?D.p[i]:'';if(live.p&&!s.value)D.p[i]='';
+  const f=$('s'+i);if(f.value!==D.s[i])f.value=D.s[i];f.classList.toggle('auto',D.auto===i);
+  $('g'+i).textContent=D.neg[i]?'－':'＋';$('g'+i).setAttribute('aria-pressed',D.neg[i]);
+  const r=c.sorted.indexOf(i),show=sumok&&c.ok;$('rk'+i).textContent=show?r+1:'-';const y=show?yenOf(c.v[i],r):null;$('y'+i).textContent=y===null?'':yen(y);$('y'+i).className='yen '+cls(y)}
+ const tie=sumok&&c.tied.length>0;$('tie').hidden=!tie;
+ if(tie){const h=`<b>同点です。上位の人から順に選んでください</b><br>`+c.tied.map(i=>`<button type="button" data-i="${i}" ${D.order.includes(i)?'disabled':''}>${esc(D.p[i]?pname(D.p[i]):i+1+'人目')}</button>`).join('')+(D.order.length?`<button type="button" data-i="r">選び直す</button>`:'');if($('tie')._h!==h){$('tie').innerHTML=h;$('tie')._h=h}}
+ const m=check(c);$('msg').textContent=m||(D.auto>=0?`合計105,000点。点線の枠は自動計算です。`:'合計105,000点');$('msg').className=c.full&&m&&!m.startsWith('同点')?'minus':'sub';
+ $('save').disabled=!!m||busy||!db;$('save').textContent=busy?'保存しています…':D.edit?'変更を保存':'記録する';
+ $('ftitle').textContent=D.edit?'対局を編集':'対局を記録';$('cancel').hidden=!D.edit;
+ const d=D.date||today();if($('date').value!==d&&document.activeElement!==$('date'))$('date').value=d;if($('memo').value!==D.memo)$('memo').value=D.memo;
+ return c}
+for(const i of[0,1,2]){
+ $('p'+i).onchange=e=>{const o=D.p.indexOf(e.target.value);if(e.target.value&&o>=0&&o!==i)D.p[o]=D.p[i];D.p[i]=e.target.value;drawIn()};
+ $('s'+i).oninput=e=>{const raw=e.target.value.normalize('NFKC');if(/^[-−ー]/.test(raw))D.neg[i]=true;const t=raw.replace(/\D/g,'').replace(/^0+(?=\d)/,'').slice(0,4);if(D.auto===i)D.auto=-1;D.s[i]=t;if(t===''&&!raw)D.neg[i]=false;
+  /* 消した直後は自動計算で埋め戻さない */
+  if(t===''){const o=[0,1,2].filter(j=>j!==i);if(D.auto<0&&o.every(j=>D.s[j]!=='')){drawKeep(i);return}}drawIn()};
+ $('s'+i).onblur=()=>drawIn();
+ $('g'+i).onclick=()=>{if(D.auto===i)D.auto=-1;D.neg[i]=!D.neg[i];drawIn()}}
+function drawKeep(i){$('rk0').textContent=$('rk1').textContent=$('rk2').textContent='-';for(const j of[0,1,2])$('y'+j).textContent='';$('save').disabled=true;$('msg').textContent='点数を入力してください。空欄のままにすると自動で計算します。';$('msg').className='sub';$('tie').hidden=true}
+$('tie').onclick=e=>{const i=e.target.dataset.i;if(i===undefined)return;if(i==='r')D.order=[];else D.order.push(+i);drawIn()};
+$('date').onchange=e=>{D.date=e.target.value===today()?'':e.target.value;e.target.blur();drawIn()};$('memo').oninput=e=>D.memo=e.target.value;
+$('cancel').onclick=()=>{D=blank(ls.get('members',null));go('hi')};$('toNames').onclick=()=>go('na');
+$('form').onsubmit=async e=>{e.preventDefault();const c=drawIn();if(busy||!db||check(c))return;busy=true;
+ const cur=D,ref=cur.edit?db.doc('games/'+cur.edit):cur.id?db.doc('games/'+cur.id):db.collection('games').doc();if(!cur.edit)cur.id=ref.id;
+ const body={date:cur.date||today(),at:cur.at||Date.now(),memo:cur.memo.trim(),r:c.sorted.map(i=>({p:cur.p[i],s:c.v[i]}))};drawIn();
+ const slow=setTimeout(()=>toast('保存に時間がかかっています。画面を閉じずにお待ちください。'),8000);
+ try{await ref.set(body);const ed=cur.edit;if(!ed)ls.set('members',cur.p);D=blank(ed?ls.get('members',null):[...cur.p]);if(!ed)D.date=cur.date;toast(ed?'変更を保存しました':'記録しました');busy=false;ed?go('hi'):drawIn()}
+ catch(x){toast(why(x))}finally{clearTimeout(slow);busy=false;drawIn()}};
+
+/* 期間 */
+const PER={all:'全期間',m:'今月',pm:'先月',y:'今年',c:'期間指定'};
+$('chips').innerHTML=Object.entries(PER).map(([k,v])=>`<button type="button" data-k="${k}">${v}</button>`).join('');
+function span(){const d=new Date(),y=d.getFullYear(),m=d.getMonth();return{all:['',''],m:[ymd(new Date(y,m,1)),ymd(new Date(y,m+1,0))],pm:[ymd(new Date(y,m-1,1)),ymd(new Date(y,m,0))],y:[y+'-01-01',y+'-12-31'],c:[filt.a,filt.b]}[filt.k]||['','']}
+$('chips').onclick=e=>{const k=e.target.dataset.k;if(!k)return;if(k==='c'&&!filt.a&&!filt.b){const s=span();filt.a=s[0]||(games.length?games.at(-1).date:today());filt.b=s[1]||today()}filt.k=k;setF()};
+$('from').onchange=e=>{filt.a=e.target.value;setF()};$('to').onchange=e=>{filt.b=e.target.value;setF()};
+function setF(){ls.set('filter',filt);shown=30;render()}
+function pick(){const[a,b]=span();return games.filter(g=>(!a||g.date>=a)&&(!b||g.date<=b))}
+function drawPeriod(gs){for(const b of $('chips').children)b.setAttribute('aria-pressed',b.dataset.k===filt.k);$('range').hidden=filt.k!=='c';if($('from').value!==filt.a)$('from').value=filt.a;if($('to').value!==filt.b)$('to').value=filt.b;
+ const[a,b]=span();$('psum').textContent=a&&b&&a>b?'開始日が終了日より後になっています。':`${a||b?`${a?jday(a):'最初'} ～ ${b?jday(b):'最新'}　`:''}${n(gs.length)}対局`}
+
+/* 成績 */
+function agg(gs){const m={};for(const g of gs)g.r.forEach((x,r)=>{const o=m[x.p]??={id:x.p,c:[0,0,0],sc:0,yen:0};o.c[r]++;o.sc+=x.s;o.yen+=yenOf(x.s,r)});
+ return Object.values(m).map(o=>{const t=o.c[0]+o.c[1]+o.c[2];return{...o,t,avg:o.sc/t,rank:(o.c[0]+2*o.c[1]+3*o.c[2])/t,top:o.c[0]/t}})}
+$('sort').onchange=()=>{ls.set('sort',$('sort').value);render()};{const s=ls.get('sort','yen');if(['yen','rank','avg','top'].includes(s))$('sort').value=s}
+const empty=()=>`<div class="card"><h2>${games.length?'この期間の記録はありません':'まだ記録がありません'}</h2><p class="sub" style="margin:0">${games.length?'期間を変えて確認してください。':'「入力」で対局を記録すると、ここに表示されます。'}</p></div>`;
+function drawSt(gs){const k=$('sort').value,a=agg(gs).sort((x,y)=>(k==='rank'?x.rank-y.rank:y[k]-x[k])||y.yen-x.yen);
+ $('stats').innerHTML=a.length?a.map(o=>`<article class="card"><div class="who"><h2>${esc(pname(o.id))}</h2><b class="${cls(o.yen)}">${yen(o.yen)}</b></div><div class="kpi"><div>平均持ち点<b>${n(Math.round(o.avg))}点</b></div><div>平均順位<b>${o.rank.toFixed(2)}位</b></div><div>対局数<b>${n(o.t)}回</b></div></div><div class="bar" aria-hidden="true">${o.c.map(c=>`<i style="width:${c/o.t*100}%"></i>`).join('')}</div><div class="rate">${o.c.map((c,r)=>`<span>${r+1}位（${c}回）<b>${(c/o.t*100).toFixed(1)}%</b></span>`).join('')}</div></article>`).join(''):empty()}
+
+/* 履歴 */
+function drawHi(gs){const days=[];for(const g of gs){if(days.at(-1)?.d!==g.date)days.push({d:g.date,g:[]});days.at(-1).g.push(g)}
+ $('hist').innerHTML=days.length?days.slice(0,shown).map(({d,g})=>`<article class="card"><h2 class="day">${jday(d)}　${g.length}対局</h2><div class="tot">${agg(g).sort((a,b)=>b.yen-a.yen).map(o=>`<span>${esc(pname(o.id))} <b class="${cls(o.yen)}">${yen(o.yen)}</b></span>`).join('')}</div>${g.map(x=>`<div class="game">${x.r.map((q,r)=>{const y=yenOf(q.s,r);return`<div class="l"><span>${r+1}位</span><span>${esc(pname(q.p))}</span><span>${n(q.s)}点</span><b class="${cls(y)}">${yen(y)}</b></div>`}).join('')}<div class="row"><span class="grow sub">${esc(x.memo||'')}</span><button type="button" data-e="${esc(x.id)}">編集</button><button type="button" data-d="${esc(x.id)}">削除</button></div></div>`).join('')}</article>`).join(''):empty();
+ $('more').hidden=days.length<=shown;$('csv').hidden=!dl||!gs.length}
+$('more').onclick=()=>{shown+=30;render()};
+$('hist').onclick=async e=>{const{e:ed,d:del}=e.target.dataset,g=games.find(x=>x.id===(ed||del));if(!g||!db||busy)return;
+ if(ed){D=blank(g.r.map(x=>x.p));D.s=g.r.map(x=>String(Math.abs(x.s)/100));D.neg=g.r.map(x=>x.s<0);D.date=g.date;D.at=g.at;D.memo=g.memo||'';D.edit=g.id;calc();if(D.key)D.order=D.key.split(',').map(x=>+x.split(':')[0]);go('in');return}
+ const{id,...body}=g;e.target.disabled=true;try{await db.doc('games/'+id).delete();if(D.edit===id)D=blank(ls.get('members',null));toast('対局を削除しました',()=>db.doc('games/'+id).set(body).catch(x=>toast(why(x))))}catch(x){e.target.disabled=false;toast('削除できませんでした。')}};
+$('csv').onclick=async()=>{const q=v=>'"'+String(v).replace(/"/g,'""')+'"',gs=pick().slice().reverse();
+ const t='\ufeff'+[['対局No','日付','順位','名前','終局持ち点','収支（円）','メモ'],...gs.flatMap((g,i)=>g.r.map((x,r)=>[i+1,g.date,r+1,pname(x.p),x.s,yenOf(x.s,r),g.memo||'']))].map(r=>r.map(q).join(',')).join('\r\n');
+ try{await dl.save({filename:`三人麻雀収支_${today()}.csv`,data:t})}catch(x){if(x?.code!=='declined')toast('CSVを保存できませんでした。')}};
+
+/* 名前 */
+let ren=null;
+const bad=(s,id)=>!s?'名前を入力してください。':players.some(p=>p.id!==id&&p.name===s)?'同じ名前が登録されています。':'';
+$('add').onsubmit=async e=>{e.preventDefault();const s=$('newname').value.trim(),m=!db||!live.p?'読み込みが終わるまでお待ちください。':bad(s);$('nmsg').textContent=m;if(m||$('addbtn').disabled)return;$('addbtn').disabled=true;
+ try{await db.collection('players').add({name:s,at:Date.now(),off:false});$('newname').value='';toast(`「${s}」を追加しました`)}catch(x){toast(why(x))}$('addbtn').disabled=false};
+function drawNa(){if(ren&&document.activeElement?.id==='rn')return;$('names').innerHTML=players.length?players.map(p=>{const c=games.filter(g=>g.r.some(x=>x.p===p.id)).length,i=esc(p.id);
+ return`<div class="nm">${ren===p.id?`<div class="row"><input id="rn" class="grow" maxlength="20" value="${esc(p.name)}" aria-label="新しい名前"><button type="button" data-a="ok" data-i="${i}">保存</button><button type="button" data-a="no" data-i="${i}">中止</button></div>`:`<div class="row"><b class="grow" style="overflow-wrap:anywhere">${esc(p.name)}</b><button type="button" data-a="ren" data-i="${i}">変更</button><button type="button" data-a="off" data-i="${i}">${p.off?'表示':'非表示'}</button>${live.g&&!c?`<button type="button" data-a="del" data-i="${i}">削除</button>`:''}</div><div class="sub">${c}対局${p.off?'・非表示中':''}</div>`}</div>`}).join(''):'<p class="sub">まだ登録がありません。</p>'}
+$('names').onclick=async e=>{const{a,i}=e.target.dataset,p=players.find(x=>x.id===i);if(!a||!p||!db)return;const ref=db.doc('players/'+i);
+ if(a==='ren'){ren=i;drawNa();$('rn').focus();return}if(a==='no'){ren=null;e.target.focus();drawNa();return}
+ try{if(a==='ok'){const s=$('rn').value.trim(),m=bad(s,i);if(m)return toast(m);await ref.update({name:s});ren=null;$('rn')?.blur();drawNa();toast('名前を変更しました')}
+ if(a==='off')await ref.update({off:!p.off});
+ if(a==='del'){const{id,...b}=p;await ref.delete();toast(`「${p.name}」を削除しました`,()=>ref.set(b).catch(x=>toast(why(x))))}}catch(x){toast(why(x))}};
+$('names').onkeydown=e=>{if(e.key==='Enter'&&e.target.id==='rn'&&!e.isComposing)$('names').querySelector('[data-a=ok]').click()};
+
+function render(){if(tab==='in')drawIn();else if(tab==='na')drawNa();else{const gs=pick();drawPeriod(gs);tab==='st'?drawSt(gs):drawHi(gs)}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
+
+const note=m=>{$('note').hidden=!m;$('note').textContent=m||''};
+/* 保存先：この端末のブラウザ（localStorage） */
+const KEY='sanma-data-v1',subs={players:[],games:[]};
+const load=()=>{const t=localStorage.getItem(KEY);const o=t?JSON.parse(t):{};return{players:o.players||{},games:o.games||{}}};
+const put=o=>localStorage.setItem(KEY,JSON.stringify(o));
+const fire=k=>{const o=load()[k];const docs=Object.entries(o).map(([id,b])=>({id,data:()=>b}));subs[k].forEach(f=>f({docs,metadata:{fromCache:false}}))};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const mk=(k,id)=>({id,async set(b){const o=load();o[k][id]=b;put(o);fire(k)},async update(b){const o=load();if(!o[k][id])throw Error('none');Object.assign(o[k][id],b);put(o);fire(k)},async delete(){const o=load();delete o[k][id];put(o);fire(k)}});
+const local={doc:p=>mk(...p.split('/')),collection:k=>({doc:()=>mk(k,uid()),async add(b){const d=mk(k,uid());await d.set(b);return d},onSnapshot(f){subs[k].push(f);fire(k)}})};
+async function saveFile({filename,data}){
+ const f=new File([data],filename,{type:filename.endsWith('.csv')?'text/csv':'application/json'});
+ if(navigator.maxTouchPoints>1&&navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')throw{code:'declined'}}}
+ const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+const last=()=>{const d=ls.get('backup','');$('last').textContent=d?`前回の書き出し：${jday(d)}`:'まだ書き出していません。'};
+$('bk').onclick=async()=>{try{const o=load();await saveFile({filename:`三麻収支帳バックアップ_${today()}.json`,data:JSON.stringify({app:'sanma',v:1,...o})});ls.set('backup',today());last()}catch(e){if(e?.code!=='declined')toast('書き出せませんでした。')}};
+let inc=null;const shut=()=>{inc=null;$('rc').hidden=true};
+$('rs').onclick=()=>$('bf').click();$('rn0').onclick=shut;
+const okData=o=>{const rec=x=>x&&typeof x==='object'&&!Array.isArray(x);
+ return o?.app==='sanma'&&rec(o.players)&&rec(o.games)&&Object.values(o.players).every(p=>typeof p?.name==='string')&&Object.values(o.games).every(g=>/^\d{4}-\d\d-\d\d$/.test(g?.date)&&Array.isArray(g.r)&&g.r.length===3&&g.r.every(x=>Number.isFinite(x?.s)&&o.players[x.p]))};
+$('bf').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let o;try{o=JSON.parse(await f.text())}catch{}
+ if(!okData(o)){shut();toast('このファイルは読み込めません。バックアップファイルを選んでください。');return}
+ inc={players:o.players,games:o.games};$('rt').textContent=`現在の${n(games.length)}対局を、ファイルの${n(Object.keys(o.games).length)}対局（名前${Object.keys(o.players).length}人）に置き換えます。`;$('rc').hidden=false};
+const swap=o=>{put(o);D=blank();fire('players');fire('games')};
+$('ry').onclick=()=>{const old=load(),nw=inc;if(!nw)return;try{swap(nw);shut();toast('バックアップを読み込みました',()=>{try{swap(old)}catch(e){toast(why(e))}})}catch(e){toast(why(e))}};
+function store(){
+ try{localStorage.setItem('sanma-test','1');localStorage.removeItem('sanma-test');load()}catch{note('このブラウザでは記録を保存できません。プライベートブラウズを解除して、Safariで開き直してください。');return}
+ db=local;dl={save:saveFile};live={p:true,g:true};note(navigator.standalone===false?'先に共有ボタンから「ホーム画面に追加」し、ホーム画面のアイコンから開いて入力してください。Safariで入力した記録は、アイコンから開いた画面には引き継がれません。':'');last();
+ local.collection('players').onSnapshot(s=>{players=s.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>a.at-b.at);render()});
+ local.collection('games').onSnapshot(s=>{games=s.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>b.date.localeCompare(a.date)||b.at-a.at);render()});
+ addEventListener('storage',e=>{if(e.key===KEY){fire('players');fire('games')}});navigator.storage?.persist?.().catch(()=>{})}
+go('in',true);store();
+}
+</script></body></html>
